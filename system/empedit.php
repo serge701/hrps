@@ -239,6 +239,12 @@ try {
 								}
 								$feedback = ['type' => 'success', 'text' => 'Photo updated successfully.'];
 							} else {
+								$moveErr = error_get_last();
+								error_log(
+									'empedit.php avatar move_uploaded_file failed: src=' . $file['tmp_name']
+									. ' dest=' . $destPath
+									. ' reason=' . ($moveErr['message'] ?? 'unknown')
+								);
 								$feedback = ['type' => 'error', 'text' => 'Could not save the uploaded photo.'];
 							}
 						}
