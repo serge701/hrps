@@ -70,6 +70,14 @@
 			// jpg/png/gif) instead of assuming "{number}.jpg", which broke
 			// as soon as a non-jpg photo could be uploaded.
 			$avatar=$row['avatar'] ?: 'img/3002121059.jpg';
+			// Popup only displays this at 150px -- use the generated
+			// thumbnail if there is one instead of a multi-MB original.
+			if (strpos($avatar, 'images/associates/') === 0) {
+				$thumbRel = 'images/associates/thumbs/' . pathinfo($avatar, PATHINFO_FILENAME) . '.jpg';
+				if (is_file(__DIR__ . '/' . $thumbRel)) {
+					$avatar = $thumbRel;
+				}
+			}
 		}
 			$datetime=date('Y-m-d H:i:s');
 			$date=date('Y-m-d');

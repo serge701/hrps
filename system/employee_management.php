@@ -1,6 +1,16 @@
-<?php 
-include 'head.php'; 
+<?php
+include 'head.php';
 include '../conex.php';
+
+// Shown small (25px) in the table below -- use the generated thumbnail
+// if one exists, instead of loading the full-size original per row.
+function avatar_thumb_url($avatarPath) {
+	if (!$avatarPath || strpos($avatarPath, 'images/associates/') !== 0) {
+		return $avatarPath;
+	}
+	$thumbRel = 'images/associates/thumbs/' . pathinfo($avatarPath, PATHINFO_FILENAME) . '.jpg';
+	return is_file(__DIR__ . '/' . $thumbRel) ? $thumbRel : $avatarPath;
+}
 
 if(isset($_POST['newa'])){
 $name=$_POST['name'];
@@ -127,7 +137,7 @@ if ($conn->query($sql) === TRUE) {
 						}
 						?>
 						<tr>
-						<td><img src="<?php echo $row['avatar']; ?>" width="25">  <?php echo $row['id']; ?></td>
+						<td><img src="<?php echo htmlspecialchars(avatar_thumb_url($row['avatar']), ENT_QUOTES, 'UTF-8'); ?>" width="25">  <?php echo $row['id']; ?></td>
 						<td><?php echo $row['a_number']." / ".$row['a_name']; ?></td>
 						<td><span class="badge badge-<?php echo $badge; ?>"><?php echo $status; ?></span></td>
 						<td><?php echo $row['a_email']; ?></td>

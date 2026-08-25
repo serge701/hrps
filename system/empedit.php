@@ -13,6 +13,19 @@ function h($value) {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+// Wherever an avatar is shown small (nav, list tables, this page's own
+// preview, the check-in popup), prefer the generated thumbnail over the
+// full-size original -- falls back to the full path if no thumbnail
+// exists yet (e.g. an avatar that hasn't been touched by the upload
+// feature since thumbnails were added).
+function avatar_thumb_url($avatarPath) {
+	if (!$avatarPath || strpos($avatarPath, 'images/associates/') !== 0) {
+		return $avatarPath; // default placeholder or anything unexpected
+	}
+	$thumbRel = 'images/associates/thumbs/' . pathinfo($avatarPath, PATHINFO_FILENAME) . '.jpg';
+	return is_file(__DIR__ . '/' . $thumbRel) ? $thumbRel : $avatarPath;
+}
+
 // Sum approved vacation usage of the given types for one associate.
 function sum_used($conn, $number, array $types) {
 	$placeholders = implode(',', array_fill(0, count($types), '?'));
@@ -214,22 +227,84 @@ try {
 						if (!$assocRow) {
 							$feedback = ['type' => 'error', 'text' => 'Associate not found.'];
 						} else {
-							$ext = $allowedTypes[$imageInfo[2]];
 							$safeNumber = preg_replace('/[^A-Za-z0-9_-]/', '', $assocRow['a_number']);
-							$newFilename = $safeNumber . '.' . $ext;
 							$destDir = __DIR__ . '/images/associates/';
-							$destPath = $destDir . $newFilename;
-							$newAvatarPath = 'images/associates/' . $newFilename;
+							$thumbDir = $destDir . 'thumbs/';
+							$saved = false;
+							$newAvatarPath = null;
 
-							if (move_uploaded_file($file['tmp_name'], $destPath)) {
+							if (extension_loaded('gd')) {
+								// Re-encode every upload as JPEG, capped at 1200px on
+								// the long edge, plus a 200x200 cropped thumbnail for
+								// anywhere the photo is shown small (nav, list
+								// tables, the check-in popup) -- so those stop
+								// downloading a multi-MB original for a 25px icon.
+								$creators = [
+									IMAGETYPE_JPEG => 'imagecreatefromjpeg',
+									IMAGETYPE_PNG  => 'imagecreatefrompng',
+									IMAGETYPE_GIF  => 'imagecreatefromgif',
+								];
+								$src = @($creators[$imageInfo[2]])($file['tmp_name']);
+
+								if ($src) {
+									$origW = imagesx($src);
+									$origH = imagesy($src);
+
+									$maxFull = 1200;
+									$scale = min(1, $maxFull / max($origW, $origH));
+									$fullW = max(1, (int) round($origW * $scale));
+									$fullH = max(1, (int) round($origH * $scale));
+									$fullImg = imagecreatetruecolor($fullW, $fullH);
+									imagefill($fullImg, 0, 0, imagecolorallocate($fullImg, 255, 255, 255));
+									imagecopyresampled($fullImg, $src, 0, 0, 0, 0, $fullW, $fullH, $origW, $origH);
+
+									$newFilename = $safeNumber . '.jpg';
+									$destPath = $destDir . $newFilename;
+									$newAvatarPath = 'images/associates/' . $newFilename;
+									$saved = imagejpeg($fullImg, $destPath, 85);
+									imagedestroy($fullImg);
+
+									if ($saved) {
+										@mkdir($thumbDir, 0755, true);
+										$side = min($origW, $origH);
+										$cropX = (int) (($origW - $side) / 2);
+										$cropY = (int) (($origH - $side) / 2);
+										$thumbSize = 200;
+										$thumbImg = imagecreatetruecolor($thumbSize, $thumbSize);
+										imagefill($thumbImg, 0, 0, imagecolorallocate($thumbImg, 255, 255, 255));
+										imagecopyresampled($thumbImg, $src, 0, 0, $cropX, $cropY, $thumbSize, $thumbSize, $side, $side);
+										imagejpeg($thumbImg, $thumbDir . $newFilename, 80);
+										imagedestroy($thumbImg);
+									}
+									imagedestroy($src);
+								}
+							}
+
+							if (!$saved) {
+								// GD unavailable, or decoding failed -- fall back to
+								// storing the upload as-is (no resize/thumbnail),
+								// same as before this optimization existed.
+								if (!extension_loaded('gd')) {
+									error_log('empedit.php avatar upload: GD extension not available, storing original file unresized.');
+								}
+								$ext = $allowedTypes[$imageInfo[2]];
+								$newFilename = $safeNumber . '.' . $ext;
+								$destPath = $destDir . $newFilename;
+								$newAvatarPath = 'images/associates/' . $newFilename;
+								$saved = move_uploaded_file($file['tmp_name'], $destPath);
+							}
+
+							if ($saved) {
 								$stmt = $conn->prepare("UPDATE associates SET avatar = ?, last_edited_by = ?, last_edited_date = ? WHERE id = ?");
 								$datez = date('Y-m-d H:i:s');
 								$stmt->bind_param("sssi", $newAvatarPath, $user, $datez, $zid);
 								$stmt->execute();
 								$stmt->close();
 
-								// Clean up a stale file left over from a previous
-								// upload that used a different extension.
+								// Clean up a stale full-size file left over from a
+								// previous upload that used a different extension
+								// (the thumbnail's filename never changes, so it's
+								// simply overwritten in place each time).
 								$oldAvatar = $assocRow['avatar'];
 								if ($oldAvatar && $oldAvatar !== $newAvatarPath && strpos($oldAvatar, 'images/associates/') === 0) {
 									$oldFull = $destDir . basename($oldAvatar);
@@ -241,8 +316,7 @@ try {
 							} else {
 								$moveErr = error_get_last();
 								error_log(
-									'empedit.php avatar move_uploaded_file failed: src=' . $file['tmp_name']
-									. ' dest=' . $destPath
+									'empedit.php avatar save failed: dest_dir=' . $destDir
 									. ' reason=' . ($moveErr['message'] ?? 'unknown')
 								);
 								$feedback = ['type' => 'error', 'text' => 'Could not save the uploaded photo.'];
@@ -283,7 +357,7 @@ try {
 		$vdaysd    = $associate['v_daysd'];
 		$pdaysd    = $associate['p_daysd'];
 		$sdaysd    = $associate['s_daysd'];
-		$avatarSrc = $associate['avatar'] ?: 'img/3002121059.jpg'; // site-wide default placeholder photo
+		$avatarSrc = avatar_thumb_url($associate['avatar'] ?: 'img/3002121059.jpg'); // site-wide default placeholder photo
 
 		// Leave balances (approved usage against the allotted days).
 		$av  = sum_used($conn, $number, ['Vacation', 'Half Office Vacation Day']);

@@ -40,6 +40,14 @@ $stmt->close();
 if (empty($user_img)) {
 	$user_img = 'img/3002121059.jpg'; // site-wide default placeholder photo
 }
+// Shown small in the nav (36px) -- use the generated thumbnail if one
+// exists so this isn't loading a multi-MB original for an icon.
+if (strpos($user_img, 'images/associates/') === 0) {
+	$thumbRel = 'images/associates/thumbs/' . pathinfo($user_img, PATHINFO_FILENAME) . '.jpg';
+	if (is_file(__DIR__ . '/' . $thumbRel)) {
+		$user_img = $thumbRel;
+	}
+}
 
 if($approver==NULL){
 	$app1_email="";

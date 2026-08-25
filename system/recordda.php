@@ -1,6 +1,16 @@
-<?php 
-include 'head.php'; 
+<?php
+include 'head.php';
 include '../conex.php';
+
+// Shown small (25px) in the table below -- use the generated thumbnail
+// if one exists, instead of loading the full-size original per row.
+function avatar_thumb_url($avatarPath) {
+	if (!$avatarPath || strpos($avatarPath, 'images/associates/') !== 0) {
+		return $avatarPath;
+	}
+	$thumbRel = 'images/associates/thumbs/' . pathinfo($avatarPath, PATHINFO_FILENAME) . '.jpg';
+	return is_file(__DIR__ . '/' . $thumbRel) ? $thumbRel : $avatarPath;
+}
 
 if(isset($_POST['recorda'])){
 $sso=$_POST['sso'];
@@ -187,7 +197,7 @@ mail($toz,$subject,$message,$headers);
 						}
 						?>
 						<tr>
-						<td><img src="<?php echo $row['avatar']; ?>" width="25">  <?php echo $row['zid']; ?></td>
+						<td><img src="<?php echo htmlspecialchars(avatar_thumb_url($row['avatar']), ENT_QUOTES, 'UTF-8'); ?>" width="25">  <?php echo $row['zid']; ?></td>
 						<td><font color="yellow"><?php echo $row['a_number']."</font> / <font color='white'>".$row['a_name']; ?></font></td>
 						<td><span class="badge badge-<?php echo $badge; ?>"><?php echo $status; ?></span></td>
 						<td><?php echo $row['a_department']; ?></td>
