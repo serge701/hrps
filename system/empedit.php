@@ -633,8 +633,18 @@ try {
 	};
 
 	document.getElementById('avatarForm').addEventListener('submit', function() {
-		saveBtn.disabled = true;
-		saveBtn.textContent = 'Saving...';
+		// Deferred to the next tick: disabling the submit button
+		// synchronously here would stop the browser from including its
+		// name=value pair in the submitted form data at all, since a
+		// disabled control isn't "successful" -- so $_POST['avatarupload']
+		// would never arrive server-side and the upload would silently
+		// no-op (form still submits and the page still reloads, but
+		// nothing happens). Deferring lets the browser finish building
+		// the request first.
+		setTimeout(function() {
+			saveBtn.disabled = true;
+			saveBtn.textContent = 'Saving...';
+		}, 0);
 	});
 })();
 </script>
