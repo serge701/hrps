@@ -1,0 +1,14 @@
+# DB credentials -- swapped between local/prod by the external sync tool.
+conex.php
+conex2.php
+
+# Log files -- runtime-generated, not source.
+error_log
+system/error_log
+
+# Associate profile photos -- user-uploaded / synced content, not source.
+system/images/associates/
+
+# Runtime artifact from a globally-loaded PHP extension (SAP NW RFC), not
+# related to this app -- appears whenever the PHP CLI/dev server runs here.
+dev_rfc.log
