@@ -66,7 +66,10 @@
 			$eid=$row['id'];
 			$a_number=$row['a_number'];
 			$ename=$row['a_name'];
-			$avatar=$row['avatar'];
+			// Use the associate's actual stored photo path (any extension --
+			// jpg/png/gif) instead of assuming "{number}.jpg", which broke
+			// as soon as a non-jpg photo could be uploaded.
+			$avatar=$row['avatar'] ?: 'img/3002121059.jpg';
 		}
 			$datetime=date('Y-m-d H:i:s');
 			$date=date('Y-m-d');
@@ -107,7 +110,7 @@
 			Swal.fire({
 			  position: "center",
 			  type: "success",
-			  imageUrl: "images/associates/'.$a_number.'.jpg",
+			  imageUrl: "'.$avatar.'",
 			  imageWidth: 150,
 			  title: "'.$ename.' '.$smes1.'",
 			  text: "'.$datez.'",
@@ -126,7 +129,7 @@
 			Swal.fire({
 			  position: "center",
 			  type: "success",
-			  imageUrl: "images/associates/'.$a_number.'.jpg",
+			  imageUrl: "'.$avatar.'",
 			  imageWidth: 150,
 			  title: "'.$ename.' '.$smes1.'",
 			  text: "'.$datez.'",
